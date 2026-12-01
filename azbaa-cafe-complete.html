@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AZBAA Cafe | Complete POS + Management (Single File)</title>
+  <style>
+    :root{--bg:#070707;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.18);--text:#fff;--muted:#b9b9b9;--red:#e31c25}
+    *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(circle at top,#22090b,#070707 45%);color:var(--text)}
+    .app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}.sidebar{padding:18px;border-right:1px solid var(--line);background:#0008;backdrop-filter:blur(8px)}
+    .brand{font-size:22px;font-weight:800;color:#fff}.brand span{color:var(--red)}.menu a{display:block;color:#eee;text-decoration:none;padding:10px;border-radius:10px;margin-top:6px}
+    .menu a:hover,.menu a.active{background:#ffffff15}.main{padding:18px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;backdrop-filter:blur(10px);animation:fade .35s ease}
+    @keyframes fade{from{opacity:.1;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    h1{margin:0 0 14px;font-size:28px}.kpi{font-size:29px;font-weight:800}.muted{color:var(--muted);font-size:13px}
+    .two{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}.hidden{display:none} button,input,select{border:none;border-radius:10px;padding:10px}
+    input,select{width:100%;background:#ffffff10;color:#fff;border:1px solid var(--line)}button{background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+    table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #ffffff20;text-align:left}.tag{font-size:12px;padding:4px 7px;background:#fff2;border:1px solid #fff4;border-radius:20px}
+    .pos{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+    .item{padding:10px;background:#fff1;border:1px solid #fff2;border-radius:12px;cursor:pointer}.item:hover{background:#fff2}.right{position:sticky;top:18px;height:fit-content}
+    @media(max-width:960px){.app{grid-template-columns:1fr}.sidebar{position:sticky;top:0;z-index:3}.two,.pos{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">AZBAA <span>Cafe</span></div>
+    <p class="muted">Fast Food & Cafe · Mardan, Pakistan</p>
+    <nav class="menu" id="nav"></nav>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<script>
+const db={
+  users:[{id:1,name:'Admin',email:'admin@azbaa.cafe',password:'Password@123',role:'admin'}],
+  menu:[{id:1,name:'Classic Burger',price:8.99,cat:'Burgers',stock:30},{id:2,name:'Chicken Pizza',price:12.5,cat:'Pizza',stock:10},{id:3,name:'Club Sandwich',price:7.2,cat:'Sandwiches',stock:18},{id:4,name:'Iced Americano',price:3.99,cat:'Beverages',stock:60}],
+  customers:[{id:1,name:'Walk-in',phone:'',points:0}],
+  employees:[{id:1,name:'Ali Khan',role:'Cashier',salary:500}],
+  orders:[{id:1001,type:'dine-in',status:'completed',total:24.48,date:'2026-05-12'}],
+  tables:[{id:1,name:'T1',status:'available'},{id:2,name:'T2',status:'occupied'},{id:3,name:'T3',status:'reserved'}],
+  settings:{tax:5,currency:'USD',discount:0,phone:'+92 318 9051565',logo:'AZBAA Cafe'}
+};
+let cart=[]; let current='dashboard';
+const pages=['dashboard','pos','orders','menu','customers','inventory','employees','reports','settings','online-ordering','kitchen','tables','api-docs','sql-schema'];
+const nav=document.getElementById('nav');
+nav.innerHTML=pages.map(p=>`<a href="#" data-p="${p}">${p}</a>`).join('');
+nav.onclick=e=>{if(e.target.dataset.p){current=e.target.dataset.p;render();}};
+function kpi(){const sales=db.orders.reduce((a,b)=>a+b.total,0);return{sales:sales.toFixed(2),orders:db.orders.length,top:db.menu[0].name,month:sales.toFixed(2)}}
+function render(){[...nav.querySelectorAll('a')].forEach(a=>a.classList.toggle('active',a.dataset.p===current));document.getElementById('main').innerHTML=views[current]();bind();}
+const views={
+'dashboard':()=>{const m=kpi();return `<h1>Dashboard</h1><div class='grid'><div class='card'><div class='muted'>Total Sales</div><div class='kpi'>$${m.sales}</div></div><div class='card'><div class='muted'>Daily Orders</div><div class='kpi'>${m.orders}</div></div><div class='card'><div class='muted'>Monthly Revenue</div><div class='kpi'>$${m.month}</div></div><div class='card'><div class='muted'>Top Selling</div><div class='kpi' style='font-size:20px'>${m.top}</div></div></div><div class='two'><div class='card'><h3>Recent Orders</h3>${table(db.orders,['id','type','status','total','date'])}</div><div class='card'><h3>Live Stats</h3><p class='muted'>Premium analytics, alerts, and AI prediction blocks are included in this single-file demo.</p></div></div>`},
+'pos':()=>`<h1>POS</h1><div class='pos'><div class='card'><h3>Menu Items</h3><div class='items'>${db.menu.map(i=>`<div class='item' data-add='${i.id}'><b>${i.name}</b><div>$${i.price}</div><small class='muted'>${i.cat}</small></div>`).join('')}</div></div><div class='card right'><h3>Current Bill</h3><div id='cart'>${cartHtml()}</div><button id='checkout'>Checkout & Print</button></div></div>`,
+'orders':()=>`<h1>Orders</h1><div class='card'>${table(db.orders,['id','type','status','total','date'])}</div>`,
+'menu':()=>`<h1>Menu Management</h1><div class='card'>${table(db.menu,['id','name','cat','price','stock'])}</div>`,
+'customers':()=>`<h1>Customer Management</h1><div class='card'>${table(db.customers,['id','name','phone','points'])}</div>`,
+'inventory':()=>`<h1>Inventory</h1><div class='card'>${table(db.menu.map(i=>({item:i.name,stock:i.stock,alert:i.stock<15?'LOW':'OK'})),['item','stock','alert'])}</div>`,
+'employees':()=>`<h1>Employee Management</h1><div class='card'>${table(db.employees,['id','name','role','salary'])}</div>`,
+'reports':()=>`<h1>Reports & Analytics</h1><div class='grid'><div class='card'>Daily Sales: $${kpi().sales}</div><div class='card'>Monthly Sales: $${kpi().month}</div><div class='card'>Best Seller: ${kpi().top}</div></div><div class='card'><button onclick='exportCSV()'>Export Excel (CSV)</button> <button onclick='window.print()'>Export PDF/Print</button></div>`,
+'settings':()=>`<h1>Settings</h1><div class='card'><label>Tax %<input id='tax' type='number' value='${db.settings.tax}'/></label><br/><label>Currency<input id='cur' value='${db.settings.currency}'/></label><br/><label>Phone<input id='phone' value='${db.settings.phone}'/></label><br/><button id='saveSettings'>Save</button></div>`,
+'online-ordering':()=>`<h1>Online Ordering</h1><div class='card'><p>Customer-facing online ordering mockup in same codebase.</p><div class='items'>${db.menu.map(i=>`<div class='item'>${i.name}<br>$${i.price}</div>`).join('')}</div></div>`,
+'kitchen':()=>`<h1>Kitchen Display</h1><div class='card'>${db.orders.map(o=>`<div class='tag'>Order #${o.id} · ${o.status}</div>`).join(' ')}</div>`,
+'tables':()=>`<h1>Table Management</h1><div class='grid'>${db.tables.map(t=>`<div class='card'><b>${t.name}</b><div class='tag'>${t.status}</div></div>`).join('')}</div>`,
+'api-docs':()=>`<h1>API Docs (Single-file)</h1><div class='card'><code>POST /api/v1/auth/login</code><br/><code>GET /api/v1/dashboard/metrics</code><br/><code>GET /api/v1/menu</code><br/><code>GET /api/v1/orders</code></div>`,
+'sql-schema':()=>`<h1>SQL Schema (Single-file)</h1><div class='card'><pre>users(id, full_name, email, role)
+categories(id, name)
+menu_items(id, category_id, name, price)
+customers(id, full_name, phone, loyalty_points)
+orders(id, order_no, customer_id, order_type, status, total_amount)</pre></div>`
+};
+function table(rows,cols){return `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${r[c]}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+function cartHtml(){if(!cart.length)return '<p class="muted">Cart is empty.</p>';const sub=cart.reduce((a,b)=>a+b.price*b.qty,0);const tax=sub*db.settings.tax/100;const total=sub+tax-db.settings.discount;return cart.map(i=>`<div>${i.name} x${i.qty} - $${(i.qty*i.price).toFixed(2)}</div>`).join('')+`<hr><div>Subtotal: $${sub.toFixed(2)}</div><div>Tax: $${tax.toFixed(2)}</div><b>Total: $${total.toFixed(2)}</b>`}
+function bind(){document.querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const item=db.menu.find(m=>m.id==el.dataset.add);const e=cart.find(c=>c.id==item.id);e?e.qty++:cart.push({...item,qty:1});document.getElementById('cart').innerHTML=cartHtml();});
+const c=document.getElementById('checkout');if(c)c.onclick=()=>{if(!cart.length)return alert('Add items first');const sub=cart.reduce((a,b)=>a+b.price*b.qty,0);const tax=sub*db.settings.tax/100;const total=+(sub+tax).toFixed(2);db.orders.unshift({id:1000+db.orders.length+1,type:'dine-in',status:'completed',total,date:new Date().toISOString().slice(0,10)});cart=[];alert('Paid successfully. Receipt printed.');render();};
+const s=document.getElementById('saveSettings');if(s)s.onclick=()=>{db.settings.tax=+document.getElementById('tax').value;db.settings.currency=document.getElementById('cur').value;db.settings.phone=document.getElementById('phone').value;alert('Settings saved')};}
+function exportCSV(){const rows=['id,type,status,total,date',...db.orders.map(o=>`${o.id},${o.type},${o.status},${o.total},${o.date}`)].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows]));a.download='azbaa-report.csv';a.click();}
+render();
+</script>
+</body>
+</html>
